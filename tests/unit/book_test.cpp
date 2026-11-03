@@ -314,4 +314,126 @@ TEST_CASE("Invariant 4: check_invariants detects sequence number priority violat
     }
 }
 
+
+TEST_CASE("Cancel removes an existing order and updates level depth") {
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
+    REQUIRE(book.rest(Order{OrderId{2}, Side::Sell, Price{10004}, Qty{200}, 0}));
+    REQUIRE(book.rest(Order{OrderId{3}, Side::Sell, Price{10004}, Qty{300}, 0}));
+    REQUIRE_FALSE(book.check_invariants().has_value());
+
+    const auto result = book.cancel(OrderId{2});
+
+    REQUIRE(result.ok());
+    REQUIRE(result.cancelled_qty == Qty{200});
+    REQUIRE(book.depth_at(Side::Sell, Price{10004}) == Qty{400});
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Cancel removes an empty price level") {
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
+    REQUIRE(book.rest(Order{OrderId{2}, Side::Sell, Price{10005}, Qty{200}, 0}));
+    REQUIRE_FALSE(book.check_invariants().has_value());
+
+    const auto result = book.cancel(OrderId{1});
+
+    REQUIRE(result.ok());
+    REQUIRE(result.cancelled_qty == Qty{100});
+    REQUIRE(book.best_ask() == Price{10005});
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Cancel rejects an invalid zero order ID") {
+    Book book;
+
+    const auto result = book.cancel(OrderId{0});
+
+    REQUIRE(result.error == CancelError::InvalidOrderId);
+    REQUIRE(result.cancelled_qty == Qty{0});
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Cancel reports an order ID that was never inserted") {
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
+
+    const auto result = book.cancel(OrderId{999});
+
+    REQUIRE(result.error == CancelError::OrderNotFound);
+    REQUIRE(result.cancelled_qty == Qty{0});
+    REQUIRE(book.depth_at(Side::Sell, Price{10004}) == Qty{100});
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Cancel rejects a second cancellation of the same order") {
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
+
+    const auto first = book.cancel(OrderId{1});
+    REQUIRE(first.ok());
+    REQUIRE(first.cancelled_qty == Qty{100});
+
+    const auto second = book.cancel(OrderId{1});
+    REQUIRE(second.error == CancelError::OrderNotFound);
+    REQUIRE(second.cancelled_qty == Qty{0});
+    REQUIRE_FALSE(book.best_ask().has_value());
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Cancel preserves FIFO order and original sequence numbers") {
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
+    REQUIRE(book.rest(Order{OrderId{2}, Side::Sell, Price{10004}, Qty{200}, 0}));
+    REQUIRE(book.rest(Order{OrderId{3}, Side::Sell, Price{10004}, Qty{300}, 0}));
+    REQUIRE_FALSE(book.check_invariants().has_value());
+
+    const auto original_seqs =
+        BookTestAccess::order_seqs_at(book, Side::Sell, Price{10004});
+    REQUIRE(original_seqs.size() == 3);
+
+    const auto result = book.cancel(OrderId{2});
+
+    REQUIRE(result.ok());
+
+    const auto remaining_ids =
+        BookTestAccess::order_ids_at(book, Side::Sell, Price{10004});
+    REQUIRE(remaining_ids.size() == 2);
+    REQUIRE(remaining_ids[0] == OrderId{1});
+    REQUIRE(remaining_ids[1] == OrderId{3});
+
+    const auto remaining_seqs =
+        BookTestAccess::order_seqs_at(book, Side::Sell, Price{10004});
+    REQUIRE(remaining_seqs.size() == 2);
+    REQUIRE(remaining_seqs[0] == original_seqs[0]);
+    REQUIRE(remaining_seqs[1] == original_seqs[2]);
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Cancel removes an order from the bid side") {
+    Book book;
+
+    REQUIRE(book.rest(
+        Order{OrderId{1}, Side::Buy, Price{10003}, Qty{100}, 0}
+    ));
+
+    REQUIRE(book.rest(
+        Order{OrderId{2}, Side::Buy, Price{10002}, Qty{200}, 0}
+    ));
+
+    const auto result = book.cancel(OrderId{1});
+
+    REQUIRE(result.ok());
+    REQUIRE(result.cancelled_qty == Qty{100});
+    REQUIRE(book.depth_at(Side::Buy, Price{10003}) == Qty{0});
+    REQUIRE(book.best_bid() == Price{10002});
+
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
 } // namespace lobsim

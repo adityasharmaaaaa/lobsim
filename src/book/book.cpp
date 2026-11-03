@@ -3,6 +3,7 @@
 #include <limits>
 #include <sstream>
 #include <unordered_set>
+#include <algorithm>
 
 namespace lobsim {
 namespace {
@@ -199,6 +200,79 @@ RestResult Book::rest(Order order) {
     ++next_seq_;
     return {RestError::None};
 }
+
+
+CancelResult Book::cancel(OrderId id){
+    if(id.value == 0){
+        return {CancelError::InvalidOrderId};
+    }
+
+    const auto index_it = order_index_.find(id);
+
+    if(index_it == order_index_.end()){
+        return {CancelError::OrderNotFound};
+    }
+
+    const OrderLocation location = index_it->second;
+
+    Qty cancelled_qty{};
+
+    const auto erase_from_levels = 
+        [&id, &location, &cancelled_qty](auto& levels) -> bool {
+            const auto level_it = levels.find(location.price);
+            
+            if(level_it == levels.end()){
+                return false;
+            }
+
+            auto& queue = level_it->second;
+            
+            const auto order_it = std::find_if(
+                queue.begin(),
+                queue.end(),
+                [&id, &location](const Order& order){
+                    return order.id == id &&
+                            order.seq == location.seq;
+                }
+            );
+
+            if(order_it == queue.end()){
+                return false;
+            }
+
+            cancelled_qty = order_it ->qty;
+            
+            queue.erase(order_it);
+
+            if(queue.empty()){
+                levels.erase(level_it);
+            }
+
+            return true;
+        };
+
+    bool removed = false;
+
+    if(location.side == Side::Buy){
+        removed = erase_from_levels(bids_);
+    }
+    else if(location.side == Side::Sell){
+        removed = erase_from_levels(asks_);
+    }
+    else{
+        return {CancelError::InconsistentBookState};
+    }
+
+    if(!removed){
+        return {CancelError::InconsistentBookState};
+    }
+
+    order_index_.erase(index_it);
+
+    return {CancelError::None, cancelled_qty};
+
+}
+
 
 std::optional<std::string> Book::check_invariants() const {
     std::unordered_set<OrderId, OrderIdHash> seen_ids;

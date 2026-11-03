@@ -2,6 +2,7 @@
 
 #include "lobsim/book/book_result.hpp"
 #include "lobsim/core/order.hpp"
+#include "lobsim/book/cancel_result.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -34,6 +35,7 @@ class Book {
     // inserts without matching. Crossed books are permitted for invariant tests;
     // check_invariants() reports them. Sequence numbers are assigned internally.
     [[nodiscard]] RestResult rest(Order order);
+    [[nodiscard]] CancelResult cancel(OrderId id);
 
     [[nodiscard]] std::optional<Price> best_bid() const;
     [[nodiscard]] std::optional<Price> best_ask() const;
