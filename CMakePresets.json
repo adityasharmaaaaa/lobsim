@@ -9,10 +9,7 @@
     {
       "name": "base",
       "hidden": true,
-      "generator": "Ninja",
-      "cacheVariables": {
-        "CMAKE_CXX_COMPILER": "/opt/homebrew/opt/llvm/bin/clang++"
-      }
+      "generator": "Ninja"
     },
     {
       "name": "debug",
@@ -29,6 +26,14 @@
       "binaryDir": "${sourceDir}/build/asan-ubsan",
       "cacheVariables": {
         "LOBSIM_ENABLE_SANITIZERS": "ON"
+      }
+    },
+    {
+      "name": "ci",
+      "inherits": "asan-ubsan",
+      "binaryDir": "${sourceDir}/build/ci",
+      "cacheVariables": {
+        "LOBSIM_WARNINGS_AS_ERRORS": "ON"
       }
     },
     {
@@ -51,6 +56,10 @@
       "configurePreset": "asan-ubsan"
     },
     {
+      "name": "ci",
+      "configurePreset": "ci"
+    },
+    {
       "name": "release",
       "configurePreset": "release"
     }
@@ -66,6 +75,13 @@
     {
       "name": "asan-ubsan",
       "configurePreset": "asan-ubsan",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "ci",
+      "configurePreset": "ci",
       "output": {
         "outputOnFailure": true
       }

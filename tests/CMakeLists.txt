@@ -20,14 +20,16 @@ target_link_libraries(lobsim_tests
         Catch2::Catch2WithMain
 )
 
-target_compile_options(lobsim_tests PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
-    -Wconversion
+target_link_libraries(lobsim_tests
+    PRIVATE
+        lobsim_warnings
 )
 
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+# Newer Clang warns about Catch2's use of __COUNTER__ under -Wpedantic.
+# Only pass the suppression to compilers that know the flag.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-Wno-c2y-extensions LOBSIM_HAS_WNO_C2Y_EXTENSIONS)
+if(LOBSIM_HAS_WNO_C2Y_EXTENSIONS)
     target_compile_options(lobsim_tests PRIVATE -Wno-c2y-extensions)
 endif()
 
