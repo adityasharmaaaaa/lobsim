@@ -1,10 +1,11 @@
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 
 namespace lobsim {
 
-enum class RestError {
+enum class RestError : std::uint8_t {
     None,
     InvalidOrderId,
     InvalidPrice,

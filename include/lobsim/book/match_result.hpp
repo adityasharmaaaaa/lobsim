@@ -1,13 +1,14 @@
-#pragma once 
+#pragma once
 
 #include "lobsim/book/trade.hpp"
 
+#include <cstdint>
 #include <string_view>
 #include <vector>
 
-namespace lobsim{
+namespace lobsim {
 
-enum class MatchError{
+enum class MatchError : std::uint8_t {
     None,
     InvalidOrderId,
     InvalidPrice,
@@ -19,9 +20,8 @@ enum class MatchError{
     InconsistentBookState,
 };
 
-[[nodiscard]] constexpr std::string_view
-to_string(MatchError error) noexcept{
-    switch(error){
+[[nodiscard]] constexpr std::string_view to_string(MatchError error) noexcept {
+    switch (error) {
     case MatchError::None:
         return "None";
     case MatchError::InvalidOrderId:
@@ -45,7 +45,7 @@ to_string(MatchError error) noexcept{
     return "Unknown error";
 }
 
-struct MatchResult{
+struct MatchResult {
     MatchError error{MatchError::None};
 
     std::vector<Trade> trades;
@@ -53,13 +53,13 @@ struct MatchResult{
     Qty filled_qty{};
     Qty resting_qty{};
 
-    [[nodiscard]] constexpr bool ok() const noexcept{
+    [[nodiscard]] constexpr bool ok() const noexcept {
         return error == MatchError::None;
     }
 
-    [[nodiscard]] constexpr explicit operator bool() const noexcept{
+    [[nodiscard]] constexpr explicit operator bool() const noexcept {
         return ok();
     }
 };
 
-} //namespace lobsim
+} // namespace lobsim

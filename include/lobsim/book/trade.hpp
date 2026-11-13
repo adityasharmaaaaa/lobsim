@@ -4,9 +4,9 @@
 
 #include <cstdint>
 
-namespace lobsim{
+namespace lobsim {
 
-struct Trade{
+struct Trade {
     OrderId maker_id{};
     OrderId taker_id{};
     Price price{};
@@ -14,4 +14,4 @@ struct Trade{
     std::uint64_t seq{};
 };
 
-} //namespace lobsim
+} // namespace lobsim

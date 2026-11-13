@@ -1,9 +1,9 @@
 #pragma once
 
 #include "lobsim/book/book_result.hpp"
-#include "lobsim/core/order.hpp"
 #include "lobsim/book/cancel_result.hpp"
 #include "lobsim/book/match_result.hpp"
+#include "lobsim/core/order.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -55,7 +55,7 @@ class Book {
     friend struct BookTestAccess;
 
     using OrderQueue = std::deque<Order>;
-    using BidLevels = std::map<Price, OrderQueue, std::greater<Price>>;
+    using BidLevels = std::map<Price, OrderQueue, std::greater<>>;
     using AskLevels = std::map<Price, OrderQueue>;
 
     struct OrderLocation {
@@ -68,14 +68,10 @@ class Book {
     BidLevels bids_;
     AskLevels asks_;
     OrderIndex order_index_;
-    std::uint64_t next_seq_{1};
+    std::uint64_t next_seq_{1};       // next order arrival sequence
+    std::uint64_t next_trade_seq_{1}; // next trade sequence
 
-    [[nodiscard]] RestError validate_order(
-        const Order& order,
-        bool require_sequence
-    ) const;
-
-    std::uint64_t next_trade_seq_{1};
+    [[nodiscard]] RestError validate_order(const Order &order, bool require_sequence) const;
 };
 
 } // namespace lobsim

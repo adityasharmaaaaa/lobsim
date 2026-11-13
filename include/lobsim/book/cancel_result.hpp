@@ -2,20 +2,20 @@
 
 #include "lobsim/core/order.hpp"
 
+#include <cstdint>
 #include <string_view>
 
-namespace lobsim{
+namespace lobsim {
 
-enum class CancelError{
+enum class CancelError : std::uint8_t {
     None,
     InvalidOrderId,
     OrderNotFound,
     InconsistentBookState
 };
 
-[[nodiscard]] constexpr std::string_view
-to_string(CancelError error) noexcept{
-    switch (error){
+[[nodiscard]] constexpr std::string_view to_string(CancelError error) noexcept {
+    switch (error) {
     case CancelError::None:
         return "None";
     case CancelError::InvalidOrderId:
@@ -29,17 +29,17 @@ to_string(CancelError error) noexcept{
     return "Unknown Error";
 }
 
-struct CancelResult{
+struct CancelResult {
     CancelError error{CancelError::None};
     Qty cancelled_qty{};
 
-    [[nodiscard]] constexpr bool ok() const noexcept{
+    [[nodiscard]] constexpr bool ok() const noexcept {
         return error == CancelError::None;
     }
 
-    [[nodiscard]] constexpr explicit operator bool() const noexcept{
+    [[nodiscard]] constexpr explicit operator bool() const noexcept {
         return ok();
     }
 };
 
-} //namespace lobsim
+} // namespace lobsim
