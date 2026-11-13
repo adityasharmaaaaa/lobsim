@@ -102,6 +102,10 @@ struct BookTestAccess {
         book.next_seq_ = next_seq;
     }
 
+    static void set_next_trade_seq(Book &book, std::uint64_t next_trade_seq) {
+        book.next_trade_seq_ = next_trade_seq;
+    }
+
     static void remove_from_index(Book &book, OrderId id) {
         book.order_index_.erase(id);
     }

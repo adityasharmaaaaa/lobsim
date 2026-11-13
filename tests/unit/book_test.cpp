@@ -314,7 +314,6 @@ TEST_CASE("Invariant 4: check_invariants detects sequence number priority violat
     }
 }
 
-
 TEST_CASE("Cancel removes an existing order and updates level depth") {
     Book book;
 
@@ -393,22 +392,19 @@ TEST_CASE("Cancel preserves FIFO order and original sequence numbers") {
     REQUIRE(book.rest(Order{OrderId{3}, Side::Sell, Price{10004}, Qty{300}, 0}));
     REQUIRE_FALSE(book.check_invariants().has_value());
 
-    const auto original_seqs =
-        BookTestAccess::order_seqs_at(book, Side::Sell, Price{10004});
+    const auto original_seqs = BookTestAccess::order_seqs_at(book, Side::Sell, Price{10004});
     REQUIRE(original_seqs.size() == 3);
 
     const auto result = book.cancel(OrderId{2});
 
     REQUIRE(result.ok());
 
-    const auto remaining_ids =
-        BookTestAccess::order_ids_at(book, Side::Sell, Price{10004});
+    const auto remaining_ids = BookTestAccess::order_ids_at(book, Side::Sell, Price{10004});
     REQUIRE(remaining_ids.size() == 2);
     REQUIRE(remaining_ids[0] == OrderId{1});
     REQUIRE(remaining_ids[1] == OrderId{3});
 
-    const auto remaining_seqs =
-        BookTestAccess::order_seqs_at(book, Side::Sell, Price{10004});
+    const auto remaining_seqs = BookTestAccess::order_seqs_at(book, Side::Sell, Price{10004});
     REQUIRE(remaining_seqs.size() == 2);
     REQUIRE(remaining_seqs[0] == original_seqs[0]);
     REQUIRE(remaining_seqs[1] == original_seqs[2]);
@@ -418,13 +414,9 @@ TEST_CASE("Cancel preserves FIFO order and original sequence numbers") {
 TEST_CASE("Cancel removes an order from the bid side") {
     Book book;
 
-    REQUIRE(book.rest(
-        Order{OrderId{1}, Side::Buy, Price{10003}, Qty{100}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Buy, Price{10003}, Qty{100}, 0}));
 
-    REQUIRE(book.rest(
-        Order{OrderId{2}, Side::Buy, Price{10002}, Qty{200}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{2}, Side::Buy, Price{10002}, Qty{200}, 0}));
 
     const auto result = book.cancel(OrderId{1});
 
@@ -436,23 +428,18 @@ TEST_CASE("Cancel removes an order from the bid side") {
     REQUIRE_FALSE(book.check_invariants().has_value());
 }
 
-
 TEST_CASE("Matching fully fills one resting sell order") {
     Book book;
 
-    REQUIRE(book.rest(
-        Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
 
-    const auto result = book.submit(
-        Order{OrderId{2}, Side::Buy, Price{10004}, Qty{100}, 0}
-    );
+    const auto result = book.submit(Order{OrderId{2}, Side::Buy, Price{10004}, Qty{100}, 0});
 
     REQUIRE(result.ok());
 
     REQUIRE(result.trades.size() == 1);
 
-    const auto& trade = result.trades.front();
+    const auto &trade = result.trades.front();
 
     REQUIRE(trade.maker_id == OrderId{1});
     REQUIRE(trade.taker_id == OrderId{2});
@@ -471,24 +458,16 @@ TEST_CASE("Matching fully fills one resting sell order") {
     REQUIRE_FALSE(book.check_invariants().has_value());
 }
 
-
 TEST_CASE("Matching partially fills a resting maker and preserves its priority") {
     Book book;
 
-    REQUIRE(book.rest(
-        Order{OrderId{1}, Side::Sell, Price{10004}, Qty{200}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{200}, 0}));
 
-    const auto original_seqs =
-        BookTestAccess::order_seqs_at(
-            book, Side::Sell, Price{10004}
-        );
+    const auto original_seqs = BookTestAccess::order_seqs_at(book, Side::Sell, Price{10004});
 
     REQUIRE(original_seqs.size() == 1);
 
-    const auto result = book.submit(
-        Order{OrderId{2}, Side::Buy, Price{10004}, Qty{50}, 0}
-    );
+    const auto result = book.submit(Order{OrderId{2}, Side::Buy, Price{10004}, Qty{50}, 0});
 
     REQUIRE(result.ok());
     REQUIRE(result.trades.size() == 1);
@@ -505,10 +484,7 @@ TEST_CASE("Matching partially fills a resting maker and preserves its priority")
     REQUIRE(book.depth_at(Side::Sell, Price{10004}) == Qty{150});
 
     // Its original time priority must be preserved.
-    const auto remaining_seqs =
-        BookTestAccess::order_seqs_at(
-            book, Side::Sell, Price{10004}
-        );
+    const auto remaining_seqs = BookTestAccess::order_seqs_at(book, Side::Sell, Price{10004});
 
     REQUIRE(remaining_seqs.size() == 1);
     REQUIRE(remaining_seqs[0] == original_seqs[0]);
@@ -524,27 +500,18 @@ TEST_CASE("Matching partially fills a resting maker and preserves its priority")
     REQUIRE_FALSE(book.check_invariants().has_value());
 }
 
-
 TEST_CASE("Matching multiple makers at the same price respects FIFO priority") {
     Book book;
 
-    REQUIRE(book.rest(
-        Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
 
-    REQUIRE(book.rest(
-        Order{OrderId{2}, Side::Sell, Price{10004}, Qty{200}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{2}, Side::Sell, Price{10004}, Qty{200}, 0}));
 
-    REQUIRE(book.rest(
-        Order{OrderId{3}, Side::Sell, Price{10004}, Qty{150}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{3}, Side::Sell, Price{10004}, Qty{150}, 0}));
 
     REQUIRE_FALSE(book.check_invariants().has_value());
 
-    const auto result = book.submit(
-        Order{OrderId{50}, Side::Buy, Price{10004}, Qty{250}, 0}
-    );
+    const auto result = book.submit(Order{OrderId{50}, Side::Buy, Price{10004}, Qty{250}, 0});
 
     REQUIRE(result.ok());
     REQUIRE(result.trades.size() == 2);
@@ -565,8 +532,7 @@ TEST_CASE("Matching multiple makers at the same price respects FIFO priority") {
     // A2 retains 50 shares; A3 remains untouched.
     REQUIRE(book.depth_at(Side::Sell, Price{10004}) == Qty{200});
 
-    const auto remaining_ids =
-        BookTestAccess::order_ids_at(book, Side::Sell, Price{10004});
+    const auto remaining_ids = BookTestAccess::order_ids_at(book, Side::Sell, Price{10004});
 
     REQUIRE(remaining_ids.size() == 2);
     REQUIRE(remaining_ids[0] == OrderId{2});
@@ -575,21 +541,14 @@ TEST_CASE("Matching multiple makers at the same price respects FIFO priority") {
     REQUIRE_FALSE(book.check_invariants().has_value());
 }
 
-
 TEST_CASE("Unfilled taker quantity rests on the book") {
     Book book;
 
-    REQUIRE(book.rest(
-        Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
 
-    REQUIRE(book.rest(
-        Order{OrderId{2}, Side::Sell, Price{10005}, Qty{80}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{2}, Side::Sell, Price{10005}, Qty{80}, 0}));
 
-    const auto result = book.submit(
-        Order{OrderId{50}, Side::Buy, Price{10004}, Qty{150}, 0}
-    );
+    const auto result = book.submit(Order{OrderId{50}, Side::Buy, Price{10004}, Qty{150}, 0});
 
     REQUIRE(result.ok());
 
@@ -631,30 +590,20 @@ TEST_CASE("Matching respects price priority across multiple price levels") {
     Book book;
 
     // Best ask: 10003
-    REQUIRE(book.rest(
-        Order{OrderId{1}, Side::Sell, Price{10003}, Qty{100}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10003}, Qty{100}, 0}));
 
     // Second ask: 10004, with two FIFO-ordered makers.
-    REQUIRE(book.rest(
-        Order{OrderId{2}, Side::Sell, Price{10004}, Qty{150}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{2}, Side::Sell, Price{10004}, Qty{150}, 0}));
 
-    REQUIRE(book.rest(
-        Order{OrderId{3}, Side::Sell, Price{10004}, Qty{250}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{3}, Side::Sell, Price{10004}, Qty{250}, 0}));
 
     // Outside the incoming buy order's limit.
-    REQUIRE(book.rest(
-        Order{OrderId{4}, Side::Sell, Price{10005}, Qty{200}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{4}, Side::Sell, Price{10005}, Qty{200}, 0}));
 
     REQUIRE_FALSE(book.check_invariants().has_value());
 
     // Incoming buy limit order.
-    const auto result = book.submit(
-        Order{OrderId{50}, Side::Buy, Price{10004}, Qty{350}, 0}
-    );
+    const auto result = book.submit(Order{OrderId{50}, Side::Buy, Price{10004}, Qty{350}, 0});
 
     REQUIRE(result.ok());
 
@@ -688,15 +637,13 @@ TEST_CASE("Matching respects price priority across multiple price levels") {
     REQUIRE(book.depth_at(Side::Sell, Price{10005}) == Qty{200});
 
     // Only maker 3 should remain at 10004.
-    const auto remaining_ids =
-        BookTestAccess::order_ids_at(book, Side::Sell, Price{10004});
+    const auto remaining_ids = BookTestAccess::order_ids_at(book, Side::Sell, Price{10004});
 
     REQUIRE(remaining_ids.size() == 1);
     REQUIRE(remaining_ids[0] == OrderId{3});
 
     // The higher-priced level was untouched.
-    const auto higher_level_ids =
-        BookTestAccess::order_ids_at(book, Side::Sell, Price{10005});
+    const auto higher_level_ids = BookTestAccess::order_ids_at(book, Side::Sell, Price{10005});
 
     REQUIRE(higher_level_ids.size() == 1);
     REQUIRE(higher_level_ids[0] == OrderId{4});
@@ -707,18 +654,12 @@ TEST_CASE("Matching respects price priority across multiple price levels") {
 TEST_CASE("Submit remains atomic when the resting sequence is exhausted") {
     Book book;
 
-    REQUIRE(book.rest(
-        Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}
-    ));
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
 
     // Simulate exhaustion of the order sequence counter.
-    BookTestAccess::set_next_seq(
-        book, std::numeric_limits<std::uint64_t>::max()
-    );
+    BookTestAccess::set_next_seq(book, std::numeric_limits<std::uint64_t>::max());
 
-    const auto result = book.submit(
-        Order{OrderId{2}, Side::Buy, Price{10004}, Qty{150}, 0}
-    );
+    const auto result = book.submit(Order{OrderId{2}, Side::Buy, Price{10004}, Qty{150}, 0});
 
     REQUIRE(result.error == MatchError::OrderSequenceExhausted);
 
@@ -740,6 +681,195 @@ TEST_CASE("Submit remains atomic when the resting sequence is exhausted") {
     REQUIRE(cancel_result.ok());
     REQUIRE(cancel_result.cancelled_qty == Qty{100});
 
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Sell taker sweeps bids best price first and FIFO within a level") {
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Buy, Price{10002}, Qty{100}, 0}));
+    REQUIRE(book.rest(Order{OrderId{2}, Side::Buy, Price{10002}, Qty{200}, 0}));
+    REQUIRE(book.rest(Order{OrderId{3}, Side::Buy, Price{10001}, Qty{300}, 0}));
+    REQUIRE(book.rest(Order{OrderId{4}, Side::Buy, Price{10000}, Qty{400}, 0}));
+
+    // Limit 10001 crosses the 10002 and 10001 bid levels but not 10000.
+    const auto result = book.submit(Order{OrderId{9}, Side::Sell, Price{10001}, Qty{450}, 0});
+
+    REQUIRE(result.ok());
+    REQUIRE(result.trades.size() == 3);
+
+    CHECK(result.trades[0].maker_id == OrderId{1});
+    CHECK(result.trades[0].price == Price{10002});
+    CHECK(result.trades[0].qty == Qty{100});
+
+    CHECK(result.trades[1].maker_id == OrderId{2});
+    CHECK(result.trades[1].price == Price{10002});
+    CHECK(result.trades[1].qty == Qty{200});
+
+    // Trades execute at the maker's price, not the taker's limit.
+    CHECK(result.trades[2].maker_id == OrderId{3});
+    CHECK(result.trades[2].price == Price{10001});
+    CHECK(result.trades[2].qty == Qty{150});
+
+    for (const auto &trade : result.trades) {
+        CHECK(trade.taker_id == OrderId{9});
+    }
+
+    REQUIRE(result.filled_qty == Qty{450});
+    REQUIRE(result.resting_qty == Qty{0});
+
+    REQUIRE(book.best_bid() == Price{10001});
+    REQUIRE(book.depth_at(Side::Buy, Price{10001}) == Qty{150});
+    REQUIRE(book.depth_at(Side::Buy, Price{10000}) == Qty{400});
+    REQUIRE_FALSE(book.best_ask().has_value());
+
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Sell taker remainder rests on the ask side after exhausting crossing bids") {
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Buy, Price{10002}, Qty{100}, 0}));
+    REQUIRE(book.rest(Order{OrderId{2}, Side::Buy, Price{10000}, Qty{100}, 0}));
+
+    const auto result = book.submit(Order{OrderId{9}, Side::Sell, Price{10001}, Qty{250}, 0});
+
+    REQUIRE(result.ok());
+    REQUIRE(result.trades.size() == 1);
+    REQUIRE(result.filled_qty == Qty{100});
+    REQUIRE(result.resting_qty == Qty{150});
+
+    REQUIRE(book.best_ask() == Price{10001});
+    REQUIRE(book.depth_at(Side::Sell, Price{10001}) == Qty{150});
+    REQUIRE(book.best_bid() == Price{10000});
+
+    // The rested remainder is cancellable under the taker's ID.
+    const auto cancel_result = book.cancel(OrderId{9});
+    REQUIRE(cancel_result.ok());
+    REQUIRE(cancel_result.cancelled_qty == Qty{150});
+
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Non-crossing submit rests the whole order without trades") {
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
+
+    const auto result = book.submit(Order{OrderId{2}, Side::Buy, Price{10003}, Qty{100}, 0});
+
+    REQUIRE(result.ok());
+    REQUIRE(result.trades.empty());
+    REQUIRE(result.filled_qty == Qty{0});
+    REQUIRE(result.resting_qty == Qty{100});
+
+    REQUIRE(book.best_bid() == Price{10003});
+    REQUIRE(book.best_ask() == Price{10004});
+    REQUIRE(book.spread_ticks() == 1);
+
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Submit rejects invalid orders without changing the book") {
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
+    const auto before = book.snapshot();
+
+    CHECK(book.submit(Order{OrderId{0}, Side::Buy, Price{10004}, Qty{10}, 0}).error ==
+          MatchError::InvalidOrderId);
+    CHECK(book.submit(Order{OrderId{2}, Side::Buy, Price{0}, Qty{10}, 0}).error ==
+          MatchError::InvalidPrice);
+    CHECK(book.submit(Order{OrderId{2}, Side::Buy, Price{-1}, Qty{10}, 0}).error ==
+          MatchError::InvalidPrice);
+    CHECK(book.submit(Order{OrderId{2}, Side::Buy, Price{10004}, Qty{0}, 0}).error ==
+          MatchError::InvalidQuantity);
+    CHECK(book.submit(Order{OrderId{2}, Side::Buy, Price{10004}, Qty{-5}, 0}).error ==
+          MatchError::InvalidQuantity);
+    CHECK(book.submit(Order{OrderId{2}, static_cast<Side>(7), Price{10004}, Qty{10}, 0}).error ==
+          MatchError::InvalidSide);
+
+    // An ID that is already resting cannot be reused by a taker.
+    const auto duplicate = book.submit(Order{OrderId{1}, Side::Buy, Price{10004}, Qty{10}, 0});
+    CHECK(duplicate.error == MatchError::DuplicateOrderId);
+    CHECK(duplicate.trades.empty());
+    CHECK(duplicate.filled_qty == Qty{0});
+
+    REQUIRE(book.snapshot() == before);
+    REQUIRE(book.depth_at(Side::Sell, Price{10004}) == Qty{100});
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Trade sequence numbers increase across submissions") {
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
+    REQUIRE(book.rest(Order{OrderId{2}, Side::Sell, Price{10004}, Qty{100}, 0}));
+    REQUIRE(book.rest(Order{OrderId{3}, Side::Sell, Price{10005}, Qty{100}, 0}));
+
+    const auto first = book.submit(Order{OrderId{10}, Side::Buy, Price{10004}, Qty{150}, 0});
+    REQUIRE(first.trades.size() == 2);
+    CHECK(first.trades[0].seq == 1);
+    CHECK(first.trades[1].seq == 2);
+
+    const auto second = book.submit(Order{OrderId{11}, Side::Buy, Price{10005}, Qty{150}, 0});
+    REQUIRE(second.trades.size() == 2);
+    CHECK(second.trades[0].seq == 3);
+    CHECK(second.trades[1].seq == 4);
+
+    // A submission with no trades consumes no trade sequence numbers.
+    const auto passive = book.submit(Order{OrderId{12}, Side::Buy, Price{10000}, Qty{10}, 0});
+    REQUIRE(passive.trades.empty());
+
+    REQUIRE(book.rest(Order{OrderId{4}, Side::Sell, Price{10006}, Qty{10}, 0}));
+    const auto third = book.submit(Order{OrderId{13}, Side::Buy, Price{10006}, Qty{10}, 0});
+    REQUIRE(third.trades.size() == 1);
+    CHECK(third.trades[0].seq == 5);
+
+    REQUIRE_FALSE(book.check_invariants().has_value());
+}
+
+TEST_CASE("Submit remains atomic when the trade sequence is exhausted mid-sweep") {
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
+    REQUIRE(book.rest(Order{OrderId{2}, Side::Sell, Price{10005}, Qty{100}, 0}));
+
+    // Exactly one trade sequence number remains, but the taker needs two fills.
+    BookTestAccess::set_next_trade_seq(book, std::numeric_limits<std::uint64_t>::max() - 1);
+
+    const auto before = book.snapshot();
+    const auto result = book.submit(Order{OrderId{3}, Side::Buy, Price{10005}, Qty{200}, 0});
+
+    REQUIRE(result.error == MatchError::TradeSequenceExhausted);
+    REQUIRE(result.trades.empty());
+    REQUIRE(result.filled_qty == Qty{0});
+    REQUIRE(result.resting_qty == Qty{0});
+
+    // The first planned fill must not have been applied.
+    REQUIRE(book.snapshot() == before);
+    REQUIRE(book.depth_at(Side::Sell, Price{10004}) == Qty{100});
+    REQUIRE_FALSE(book.best_bid().has_value());
+    REQUIRE_FALSE(book.check_invariants().has_value());
+
+    // A single fill still fits in the remaining sequence space.
+    const auto single = book.submit(Order{OrderId{4}, Side::Buy, Price{10004}, Qty{100}, 0});
+    REQUIRE(single.ok());
+    REQUIRE(single.trades.size() == 1);
+    CHECK(single.trades[0].seq == std::numeric_limits<std::uint64_t>::max() - 1);
+}
+
+TEST_CASE("A fully filled taker ID is not retained and may be reused") {
+    // Documents the current policy: only resting orders occupy the ID index.
+    // Revisit when the engine tracks order lifecycles (see ADR 0003).
+    Book book;
+
+    REQUIRE(book.rest(Order{OrderId{1}, Side::Sell, Price{10004}, Qty{100}, 0}));
+    REQUIRE(book.submit(Order{OrderId{2}, Side::Buy, Price{10004}, Qty{100}, 0}).ok());
+
+    const auto reuse = book.submit(Order{OrderId{2}, Side::Buy, Price{10000}, Qty{10}, 0});
+    REQUIRE(reuse.ok());
+    REQUIRE(reuse.resting_qty == Qty{10});
     REQUIRE_FALSE(book.check_invariants().has_value());
 }
 
