@@ -4,6 +4,8 @@
 #include <sstream>
 #include <unordered_set>
 #include <algorithm>
+#include <cassert>
+#include <utility>
 
 namespace lobsim {
 namespace {
@@ -127,20 +129,45 @@ std::string Book::snapshot() const {
     return out.str();
 }
 
-RestResult Book::rest(Order order) {
-    if (order.id.value == 0)
-        return {RestError::InvalidOrderId};
-    if (order.price.ticks <= 0)
-        return {RestError::InvalidPrice};
-    if (order.qty.value <= 0)
-        return {RestError::InvalidQuantity};
-    if (order.side != Side::Buy && order.side != Side::Sell) {
-        return {RestError::InvalidSide};
+
+RestError Book::validate_order(
+    const Order& order,
+    bool require_sequence
+) const {
+
+    if(order.id.value == 0){
+        return RestError::InvalidOrderId;
     }
-    if (order_index_.contains(order.id))
-        return {RestError::DuplicateOrderId};
-    if (next_seq_ == std::numeric_limits<std::uint64_t>::max()) {
-        return {RestError::InvalidSequence};
+
+    if(order.price.ticks <= 0){
+        return RestError::InvalidPrice;
+    }
+
+    if(order.qty.value <= 0){
+        return RestError::InvalidQuantity;
+    }
+
+    if(order.side != Side::Buy && order.side != Side::Sell){
+        return RestError::InvalidSide;
+    }
+
+    if(order_index_.contains(order.id)){
+        return RestError::DuplicateOrderId;
+    }
+
+    if(require_sequence && next_seq_ == std::numeric_limits<std::uint64_t>::max()){
+        return RestError::InvalidSequence;
+    }
+
+    return RestError::None;
+}
+
+
+RestResult Book::rest(Order order) {
+    const auto validation = validate_order(order,true);
+
+    if(validation != RestError::None){
+        return {validation};
     }
 
     order.seq = next_seq_;
@@ -271,6 +298,199 @@ CancelResult Book::cancel(OrderId id){
 
     return {CancelError::None, cancelled_qty};
 
+}
+
+
+MatchResult Book::submit(Order order){
+
+    const auto to_match_error = [](RestError error) noexcept {
+        switch (error) {
+        case RestError::None:
+            return MatchError::None;
+        case RestError::InvalidOrderId:
+            return MatchError::InvalidOrderId;
+        case RestError::InvalidPrice:
+            return MatchError::InvalidPrice;
+        case RestError::InvalidQuantity:
+            return MatchError::InvalidQuantity;
+        case RestError::DuplicateOrderId:
+            return MatchError::DuplicateOrderId;
+        case RestError::InvalidSide:
+            return MatchError::InvalidSide;
+        case RestError::InvalidSequence:
+            return MatchError::OrderSequenceExhausted;
+        }
+
+        return MatchError::InconsistentBookState;
+    };
+
+    const auto failure = [](MatchError error){
+        MatchResult result;
+        result.error = error;
+        return result;
+    };
+
+    const auto validation = validate_order(order, false);
+
+    if(validation != RestError::None){
+        return failure(to_match_error(validation));
+    }
+
+    const std::int64_t submitted_qty = order.qty.value;
+    std::int64_t remaining_qty = submitted_qty;
+
+    std::vector<Trade> planned_trades;
+
+    std::uint64_t planned_next_trade_seq = next_trade_seq_;
+
+    const auto plan_matches =
+        [&](const auto& levels, Side maker_side) -> MatchError {
+
+            for(const auto& [price, queue] : levels){
+
+                const bool crosses =
+                    order.side == Side::Buy
+                        ? price.ticks <= order.price.ticks
+                        : price.ticks >= order.price.ticks;
+                if(!crosses){
+                    break;
+                }
+
+                if(queue.empty()){
+                    return MatchError::InconsistentBookState;
+                }
+
+                for(const auto& maker : queue){
+
+                    if(remaining_qty == 0){
+                        return MatchError::None;
+                    }
+
+                    if (maker.id.value == 0 ||
+                        maker.side != maker_side ||
+                        maker.price != price ||
+                        maker.qty.value <= 0 ||
+                        maker.seq == 0) {
+                        return MatchError::InconsistentBookState;
+                    }
+
+                    const auto index_it = order_index_.find(maker.id);
+
+                    if(index_it == order_index_.end()){
+                        return MatchError::InconsistentBookState;
+                    }
+
+                    const auto& location = index_it->second;
+
+                    if(location.side != maker_side ||
+                        location.price != price ||
+                        location.seq != maker.seq){
+                            return MatchError::InconsistentBookState;
+                    }
+
+                    if(planned_next_trade_seq == std::numeric_limits<std::uint64_t>::max()){
+                        return MatchError::TradeSequenceExhausted;
+                    }
+
+                    const std::int64_t fill_qty = std::min(remaining_qty,maker.qty.value);
+
+                    planned_trades.push_back(
+                        Trade{
+                            maker.id,
+                            order.id,
+                            price,
+                            Qty{fill_qty},
+                            planned_next_trade_seq
+                        }
+                    );
+
+                    ++planned_next_trade_seq;
+                    remaining_qty -= fill_qty;
+
+                    if(remaining_qty == 0){
+                        return MatchError::None;
+                    }
+                }
+            }
+
+            return MatchError::None;
+        };
+
+    MatchError planning_error{MatchError::None};
+
+    if(order.side == Side::Buy){
+        planning_error = plan_matches(asks_, Side::Sell);
+    }
+    else{
+        planning_error = plan_matches(bids_, Side::Buy);
+    }
+
+    if(planning_error != MatchError::None){
+        return failure(planning_error);
+    }
+
+    if(remaining_qty > 0){
+        order.qty = Qty{remaining_qty};
+
+        const auto rest_result = rest(order);
+
+        if(!rest_result){
+            return failure(to_match_error(rest_result.error));
+        }
+    }
+
+    const auto apply_trades = [&](auto& levels){
+        for(const auto& trade : planned_trades){
+
+            const auto level_it = levels.find(trade.price);
+
+            assert(level_it != levels.end());
+
+            auto& queue = level_it->second;
+
+            assert(!queue.empty());
+
+            auto& maker = queue.front();
+
+            assert(maker.id == trade.maker_id);
+            assert(maker.qty.value >= trade.qty.value);
+
+            if(maker.qty.value == trade.qty.value){
+
+                const OrderId maker_id = maker.id;
+
+                queue.pop_front();
+
+                const auto erased = order_index_.erase(maker_id);
+                assert(erased == 1);
+
+                if(queue.empty()){
+                    levels.erase(level_it);
+                }
+            }
+            else{
+                maker.qty.value -= trade.qty.value;
+            }
+        }
+    };
+
+    if(order.side == Side::Buy){
+        apply_trades(asks_);
+    }
+    else{
+        apply_trades(bids_);
+    }
+
+    next_trade_seq_ = planned_next_trade_seq;
+
+    MatchResult result;
+
+    result.trades = std::move(planned_trades);
+
+    result.filled_qty = Qty{submitted_qty - remaining_qty};
+    result.resting_qty = Qty{remaining_qty};
+
+    return result;
 }
 
 

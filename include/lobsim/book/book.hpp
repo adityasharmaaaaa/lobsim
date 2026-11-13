@@ -3,6 +3,7 @@
 #include "lobsim/book/book_result.hpp"
 #include "lobsim/core/order.hpp"
 #include "lobsim/book/cancel_result.hpp"
+#include "lobsim/book/match_result.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -36,6 +37,7 @@ class Book {
     // check_invariants() reports them. Sequence numbers are assigned internally.
     [[nodiscard]] RestResult rest(Order order);
     [[nodiscard]] CancelResult cancel(OrderId id);
+    [[nodiscard]] MatchResult submit(Order order);
 
     [[nodiscard]] std::optional<Price> best_bid() const;
     [[nodiscard]] std::optional<Price> best_ask() const;
@@ -67,6 +69,13 @@ class Book {
     AskLevels asks_;
     OrderIndex order_index_;
     std::uint64_t next_seq_{1};
+
+    [[nodiscard]] RestError validate_order(
+        const Order& order,
+        bool require_sequence
+    ) const;
+
+    std::uint64_t next_trade_seq_{1};
 };
 
 } // namespace lobsim
