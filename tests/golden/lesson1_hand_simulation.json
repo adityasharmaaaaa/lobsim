@@ -2,7 +2,7 @@
   "schema_version": 1,
   "fixture_id": "lesson1_hand_simulation",
   "title": "Lesson 1 Hand Simulation Problem",
-  "status": "reference_only_matching_engine_not_implemented",
+  "status": "limit_and_cancel_events_verified_market_orders_pending",
   "tick_size_usd": 0.01,
   "price_encoding": "integer ticks; e.g. $50.00 is 5000 ticks, $0.01 is 1 tick",
   "initial_book": {

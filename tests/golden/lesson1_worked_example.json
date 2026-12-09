@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "title": "Lesson 1 Section E worked example",
-  "status": "reference_only_matching_engine_not_implemented",
+  "status": "limit_and_cancel_events_verified_market_orders_pending",
   "tick_size_usd": 0.01,
   "price_encoding": "integer ticks; e.g. $100.04 is 10004 ticks",
   "initial_book": {
