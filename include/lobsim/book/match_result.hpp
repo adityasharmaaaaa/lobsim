@@ -52,6 +52,7 @@ struct MatchResult {
 
     Qty filled_qty{};
     Qty resting_qty{};
+    Qty cancelled_qty{};
 
     [[nodiscard]] constexpr bool ok() const noexcept {
         return error == MatchError::None;
