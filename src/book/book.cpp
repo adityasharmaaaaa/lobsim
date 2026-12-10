@@ -141,25 +141,26 @@ RestError Book::validate_order(const Order &order, bool require_sequence) const 
         return RestError::InvalidOrderId;
     }
 
-    if (order.type != OrderType::Limit && order.type != OrderType::Market){
+    if (order.type != OrderType::Limit && order.type != OrderType::Market) {
         return RestError::InvalidOrderType;
     }
 
-    if (order.tif != TimeInForce::GTC && order.tif != TimeInForce::IOC && order.tif != TimeInForce::FOK){
+    if (order.tif != TimeInForce::GTC && order.tif != TimeInForce::IOC &&
+        order.tif != TimeInForce::FOK) {
         return RestError::InvalidTimeInForce;
     }
 
-    if (order.type == OrderType::Limit && order.price.ticks <= 0){
+    if (order.type == OrderType::Limit && order.price.ticks <= 0) {
         return RestError::InvalidPrice;
     }
 
-    //market orders carry no price
-    if (order.type == OrderType::Market && order.price.ticks != 0){
+    // market orders carry no price
+    if (order.type == OrderType::Market && order.price.ticks != 0) {
         return RestError::InvalidPrice;
     }
 
-    //a market order has no price to rest at so it can't be GTC
-    if (order.type == OrderType::Market && order.tif == TimeInForce::GTC){
+    // a market order has no price to rest at so it can't be GTC
+    if (order.type == OrderType::Market && order.tif == TimeInForce::GTC) {
         return RestError::InvalidTimeInForce;
     }
 
@@ -187,6 +188,15 @@ RestResult Book::rest(Order order) {
 
     if (validation != RestError::None) {
         return {validation};
+    }
+
+    // only GTC limit orders may rest on the book
+    if (order.type != OrderType::Limit) {
+        return {RestError::InvalidOrderType};
+    }
+
+    if (order.tif != TimeInForce::GTC) {
+        return {RestError::InvalidTimeInForce};
     }
 
     order.seq = next_seq_;
@@ -365,8 +375,10 @@ MatchResult Book::submit(Order order) {
     const auto plan_matches = [&](const auto &levels, Side maker_side) -> MatchError {
         for (const auto &[price, queue] : levels) {
 
-            const bool crosses = order.side == Side::Buy ? price.ticks <= order.price.ticks
-                                                         : price.ticks >= order.price.ticks;
+            const bool crosses = order.type == OrderType::Market ||
+                                 (order.side == Side::Buy ? price.ticks <= order.price.ticks
+                                                          : price.ticks >= order.price.ticks);
+
             if (!crosses) {
                 break;
             }
@@ -432,7 +444,17 @@ MatchResult Book::submit(Order order) {
         return failure(planning_error);
     }
 
-    if (remaining_qty > 0) {
+    const bool can_rest = order.type == OrderType::Limit && order.tif == TimeInForce::GTC;
+
+    // Fill-or-kill: if the whole order cannot fill, do nothing.
+    // Planned trades are discarded; the book and trade sequence are untouched.
+    if (order.tif == TimeInForce::FOK && remaining_qty > 0) {
+        MatchResult result;
+        result.cancelled_qty = Qty{submitted_qty};
+        return result;
+    }
+
+    if (remaining_qty > 0 && can_rest) {
         order.qty = Qty{remaining_qty};
 
         const auto rest_result = rest(order);
@@ -489,7 +511,8 @@ MatchResult Book::submit(Order order) {
     result.trades = std::move(planned_trades);
 
     result.filled_qty = Qty{submitted_qty - remaining_qty};
-    result.resting_qty = Qty{remaining_qty};
+    result.resting_qty = Qty{can_rest ? remaining_qty : 0};
+    result.cancelled_qty = Qty{can_rest ? 0 : remaining_qty};
 
     return result;
 }
