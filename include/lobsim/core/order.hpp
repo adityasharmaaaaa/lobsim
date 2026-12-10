@@ -24,11 +24,18 @@ struct OrderId {
 
 enum class Side : std::uint8_t { Buy, Sell };
 
+enum class OrderType : std::uint8_t { Limit, Market };
+
+enum class TimeInForce : std::uint8_t { GTC, IOC, FOK };
+
+
 struct Order {
     OrderId id{};
     Side side{};
-    Price price{};
+    Price price{};  //must be zero for market orders
     Qty qty{};
+    OrderType type {OrderType::Limit}; //default to keep old code working
+    TimeInForce tif {TimeInForce::GTC};
     // Assigned by Book::rest; caller-provided values are ignored.
     std::uint64_t seq{};
 };
