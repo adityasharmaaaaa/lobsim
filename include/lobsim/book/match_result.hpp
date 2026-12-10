@@ -15,6 +15,8 @@ enum class MatchError : std::uint8_t {
     InvalidQuantity,
     DuplicateOrderId,
     InvalidSide,
+    InvalidOrderType,
+    InvalidTimeInForce,
     OrderSequenceExhausted,
     TradeSequenceExhausted,
     InconsistentBookState,
@@ -34,6 +36,10 @@ enum class MatchError : std::uint8_t {
         return "Duplicate order id";
     case MatchError::InvalidSide:
         return "Invalid side";
+    case MatchError::InvalidOrderType:
+        return "Invalid order type";
+    case MatchError::InvalidTimeInForce:
+        return "Invalid time in force";
     case MatchError::OrderSequenceExhausted:
         return "Order sequence exhausted";
     case MatchError::TradeSequenceExhausted:

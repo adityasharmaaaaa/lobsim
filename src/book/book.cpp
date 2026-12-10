@@ -141,8 +141,26 @@ RestError Book::validate_order(const Order &order, bool require_sequence) const 
         return RestError::InvalidOrderId;
     }
 
-    if (order.price.ticks <= 0) {
+    if (order.type != OrderType::Limit && order.type != OrderType::Market){
+        return RestError::InvalidOrderType;
+    }
+
+    if (order.tif != TimeInForce::GTC && order.tif != TimeInForce::IOC && order.tif != TimeInForce::FOK){
+        return RestError::InvalidTimeInForce;
+    }
+
+    if (order.type == OrderType::Limit && order.price.ticks <= 0){
         return RestError::InvalidPrice;
+    }
+
+    //market orders carry no price
+    if (order.type == OrderType::Market && order.price.ticks != 0){
+        return RestError::InvalidPrice;
+    }
+
+    //a market order has no price to rest at so it can't be GTC
+    if (order.type == OrderType::Market && order.tif == TimeInForce::GTC){
+        return RestError::InvalidTimeInForce;
     }
 
     if (order.qty.value <= 0) {
@@ -316,6 +334,10 @@ MatchResult Book::submit(Order order) {
             return MatchError::InvalidSide;
         case RestError::InvalidSequence:
             return MatchError::OrderSequenceExhausted;
+        case RestError::InvalidOrderType:
+            return MatchError::InvalidOrderType;
+        case RestError::InvalidTimeInForce:
+            return MatchError::InvalidTimeInForce;
         }
 
         return MatchError::InconsistentBookState;

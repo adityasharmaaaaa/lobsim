@@ -12,7 +12,9 @@ enum class RestError : std::uint8_t {
     InvalidQuantity,
     DuplicateOrderId,
     InvalidSide,
-    InvalidSequence
+    InvalidSequence,
+    InvalidOrderType,
+    InvalidTimeInForce
 };
 
 [[nodiscard]] constexpr std::string_view to_string(RestError error) noexcept {
@@ -31,6 +33,10 @@ enum class RestError : std::uint8_t {
         return "Invalid side";
     case RestError::InvalidSequence:
         return "Sequence number exhausted";
+    case RestError::InvalidOrderType:
+        return "Invalid order type";
+    case RestError::InvalidTimeInForce:
+        return "Invalid time in force";
     }
     return "Unknown error";
 }
