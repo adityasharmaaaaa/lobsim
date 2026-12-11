@@ -2,7 +2,8 @@
 
 A deterministic limit order book simulator, built in phases as a learning
 project. The current phase implements a single-instrument book with resting,
-cancellation, and price-time priority matching for limit orders.
+cancellation, and price-time priority matching for limit and market orders
+with GTC, IOC, and FOK time in force.
 
 ## Current scope
 
@@ -13,7 +14,7 @@ cancellation, and price-time priority matching for limit orders.
 | Invariant checker (`check_invariants`) | Done |
 | Cancel by order ID (`cancel`) | Done |
 | Limit-order matching with price-time priority (`submit`) | Done |
-| Market, IOC, and FOK orders | Not yet |
+| Market orders and IOC/FOK time in force | Done |
 | Event log and deterministic replay | Not yet |
 | ITCH feed parsing, simulation, Python bindings | Not yet (scaffold folders only) |
 
@@ -23,19 +24,22 @@ cancellation, and price-time priority matching for limit orders.
 - **Qty:** signed 64-bit integer units, so negative input can be represented and rejected explicitly. Resting quantities must be positive.
 - **OrderId:** unsigned 64-bit identifier; zero is reserved as invalid.
 - **Side:** `enum class` with an 8-bit underlying type.
+- **OrderType:** `Limit` (default) or `Market`. Market orders carry price `0`.
+- **TimeInForce:** `GTC` (default), `IOC`, or `FOK`. Only GTC limit orders rest. See [ADR 0004](docs/adr/0004-order-types-and-time-in-force.md).
 - **Order sequence:** unsigned 64-bit arrival sequence assigned by the book, starting at 1. It sets time priority. Caller-provided `Order::seq` values are ignored.
 - **Trade sequence:** a separate counter that numbers executions, starting at 1.
 - **Price levels:** bids sorted best (highest) first, asks best (lowest) first; orders at each level are held in FIFO order.
 - **Order index:** maps each resting order ID to its side, price, and sequence. Used for duplicate detection and cancellation.
 - **Matching:** `submit()` validates, plans every fill without touching the book, then commits. A failed submission leaves the book unchanged. See [ADR 0003](docs/adr/0003-matching-plan-then-apply.md).
 - **Trade price:** trades execute at the resting (maker) order's price.
+- **Quantity accounting:** every successful `submit()` reports `filled_qty + resting_qty + cancelled_qty` equal to the submitted quantity.
 
 ## API overview
 
 ```cpp
 Book book;
 book.rest(order);        // RestResult   — insert without matching
-book.submit(order);      // MatchResult  — match, then rest any remainder
+book.submit(order);      // MatchResult  — match, then rest or cancel any remainder
 book.cancel(order_id);   // CancelResult — remove a resting order
 book.check_invariants(); // nullopt if the book is consistent
 ```
@@ -45,7 +49,11 @@ instead of throwing on invalid input.
 
 ## Edge-case policy
 
-- Order ID zero, non-positive prices, and non-positive quantities are rejected.
+- Order ID zero, non-positive limit prices, and non-positive quantities are rejected.
+- Market orders must have price `0`, and cannot be GTC (rejected, not converted to IOC).
+- `rest()` accepts only GTC limit orders.
+- An IOC or market remainder is cancelled. An FOK order that cannot fill completely is cancelled whole, with no trades and no change to the book.
+- A market order against an empty side is not an error; its whole quantity is reported as cancelled.
 - Duplicate IDs are rejected while the original order is resting. A fully filled or cancelled ID is forgotten and may be reused (see ADR 0003, open questions).
 - An empty side has no best price. Spread and doubled midpoint need both sides.
 - `rest()` deliberately does **not** match and does **not** reject crossing orders, so invalid states can be built for testing; `check_invariants()` reports a crossed or locked book. Use `submit()` for normal order entry.
@@ -127,3 +135,4 @@ docs/adr/         architecture decision records
 - [ADR 0001](docs/adr/0001-test-framework.md): Catch2 as the test framework
 - [ADR 0002](docs/adr/0002-testing-corrupted-invariants.md): testing the invariant checker through a friend accessor
 - [ADR 0003](docs/adr/0003-matching-plan-then-apply.md): plan-then-apply matching for atomic submissions
+- [ADR 0004](docs/adr/0004-order-types-and-time-in-force.md): market orders and IOC/FOK time in force

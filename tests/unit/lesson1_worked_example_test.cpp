@@ -53,9 +53,7 @@ TEST_CASE("Lesson 1 Section E fixture preserves initial book state and FIFO") {
 }
 
 TEST_CASE("Lesson 1 Section E events replay against the golden scenario") {
-    // Mirrors tests/golden/lesson1_worked_example.json. E2 is a market order in
-    // the lesson; a buy limit at the top crossed ask (10004) fills it fully, so
-    // it produces the same trades until true market orders exist.
+    // Mirrors tests/golden/lesson1_worked_example.json.
     Book book = test_fixtures::make_lesson1_worked_example_book();
 
     SECTION("E1-E4 produce the expected trades and book") {
@@ -67,8 +65,13 @@ TEST_CASE("Lesson 1 Section E events replay against the golden scenario") {
         REQUIRE(book.best_ask() == Price{10003});
         REQUIRE(book.spread_ticks() == 1);
 
-        // E2: buy 350, sweeping S5 then A1 and part of A2 in FIFO order.
-        const auto e2 = book.submit(Order{OrderId{6}, Side::Buy, Price{10004}, Qty{350}, 0});
+        // E2: market buy 350, sweeping S5 then A1 and part of A2 in FIFO order.
+        const auto e2 = book.submit(Order{.id = OrderId{6},
+                                          .side = Side::Buy,
+                                          .price = Price{0},
+                                          .qty = Qty{350},
+                                          .type = OrderType::Market,
+                                          .tif = TimeInForce::IOC});
         REQUIRE(e2.ok());
         REQUIRE(e2.trades.size() == 3);
         CHECK(e2.trades[0].maker_id == OrderId{5});
@@ -82,6 +85,7 @@ TEST_CASE("Lesson 1 Section E events replay against the golden scenario") {
         CHECK(e2.trades[2].qty == Qty{100});
         REQUIRE(e2.filled_qty == Qty{350});
         REQUIRE(e2.resting_qty == Qty{0});
+        REQUIRE(e2.cancelled_qty == Qty{0});
         REQUIRE(book.best_ask() == Price{10004});
         REQUIRE(book.depth_at(Side::Sell, Price{10004}) == Qty{150});
 
