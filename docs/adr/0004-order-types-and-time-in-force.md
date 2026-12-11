@@ -58,12 +58,15 @@ market, IOC, or FOK order passed to it would rest even though it never should.
   ADR 0003.
 - A market order on an empty book is not an error; it reports its whole
   quantity as cancelled.
-- Tests in `tests/unit/order_types_test.cpp` cover each path, including a
-  killed FOK leaving the trade sequence untouched.
+- Tests in `tests/unit/order_types_test.cpp` cover each path, including every
+  row of the Phase 1 guide's worked example and a killed FOK leaving the book,
+  both sequence counters, and the ID index untouched. Every successful submit
+  is checked against the conservation rule.
+- The Lesson 1 hand simulation, including E5 (a market IOC order whose 600
+  unfilled shares are cancelled), is replayed in
+  `tests/unit/lesson1_hand_simulation_test.cpp`.
 
 ## Open Questions (deliberately deferred)
-- **Lesson 1 E5 acceptance test:** the hand-simulation scenario can now be
-  replayed as an automated test against `lesson1_hand_simulation.json`.
 - **Price protection:** market orders sweep without a limit. Real venues apply
   collars or protection bands to stop runaway fills.
 - **Other instructions:** stop orders, post-only, minimum quantity, and
