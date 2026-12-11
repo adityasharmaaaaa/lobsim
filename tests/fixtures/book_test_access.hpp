@@ -98,6 +98,18 @@ struct BookTestAccess {
         queue.at(idx).seq = new_seq;
     }
 
+    [[nodiscard]] static std::uint64_t next_seq(const Book &book) {
+        return book.next_seq_;
+    }
+
+    [[nodiscard]] static std::uint64_t next_trade_seq(const Book &book) {
+        return book.next_trade_seq_;
+    }
+
+    [[nodiscard]] static std::size_t index_size(const Book &book) {
+        return book.order_index_.size();
+    }
+
     static void set_next_seq(Book &book, std::uint64_t next_seq) {
         book.next_seq_ = next_seq;
     }
